@@ -1,0 +1,38 @@
+name: CI
+on: [push, pull_request]
+permissions:
+  contents: read
+  security-events: write
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+
+  security:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Installer scannere
+        run: choco install gitleaks trivy -y
+      - name: Secrets (Gitleaks)
+        run: gitleaks detect --source . --verbose
+      - name: Dependencies og licenser (Trivy)
+        run: trivy fs --scanners vuln,secret,license --severity HIGH,CRITICAL --exit-code 1 .
+
+  codeql:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: github/codeql-action/init@v3
+        with:
+          languages: javascript-typescript
+      - uses: github/codeql-action/analyze@v3
